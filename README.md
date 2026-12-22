@@ -1,50 +1,47 @@
 # hivemind-sqlite-database
+<!-- agent-hint
+covers: what the package is, how to install it and select it in hivemind-core
+source: hivemind_sqlite_database/__init__.py, pyproject.toml
+generated: no
+verify: XDG_DATA_HOME=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d) python3 -c 'import re,sys,json,subprocess as s; t=open(sys.argv[1]).read(); [json.loads(b) for b in re.findall(r"^```json\n(.*?)^```",t,re.S|re.M)]; o=lambda c: s.run([sys.executable,"-c",c],capture_output=True,text=True,check=True).stdout; out=dict(re.findall(r"^```python\n(.*?)^```\n\n```text\n(.*?)^```",t,re.S|re.M)); got={c: "".join(l for l in o(c).splitlines(True) if " - OVOS - " not in l) for c in re.findall(r"^```python\n(.*?)^```",t,re.S|re.M)}; sys.exit(any(got[c]!=w for c,w in out.items()))' README.md
+see: docs/index.md
+-->
 
-SQLite database backend for [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core).
-
-Implements the [`hivemind-plugin-manager`](https://github.com/JarbasHiveMind/hivemind-plugin-manager)
-`AbstractDB` contract on top of Python's built-in `sqlite3` module (or `sqlcipher3` when
-encryption is enabled). Client records (API keys, crypto keys, access-control lists) are stored in
-a local `.db` file with WAL journal mode for safe multi-reader, single-writer access.
-
-This is the default database backend for fresh hivemind-core installations.
-
-## Where it fits
-
-```
-hivemind-core
-  └── hivemind-plugin-manager  (DatabaseFactory loads plugins by entry-point)
-        └── hivemind-sqlite-database  ← this repo
-              └── sqlite3 (stdlib) or sqlcipher3 (optional encryption)
-```
-
-The plugin registers under the `hivemind.database` entry-point group as
-`hivemind-sqlite-db-plugin`. `hivemind-core` loads it automatically when `server.json`
-sets `database.module` to this name.
+A client database for [hivemind-core](https://github.com/JarbasHiveMind/HiveMind-core) that keeps the client records in one SQLite file. It is the default backend of hivemind-core.
 
 ## Install
 
 ```bash
-pip install hivemind-sqlite-database
+uv pip install --prerelease=allow hivemind-sqlite-database
 ```
 
-### With encryption support (SQLCipher / AES-256)
-
-```bash
-# Debian/Ubuntu — system library
-sudo apt install libsqlcipher0
-
-# Python binding
-pip install "hivemind-sqlite-database[cipher]"
-```
-
-> The `sqlcipher3` wheel on PyPI ships its own `libsqlcipher` for x86_64 Linux,
-> so the `apt` step may be optional on that platform. On ARM or Alpine you must
-> build from source and need the system library.
+For an encrypted database, install the `cipher` extra: `uv pip install --prerelease=allow "hivemind-sqlite-database[cipher]"`. hivemind-core needs Python 3.11 or later.
 
 ## Quickstart
 
-Add or update the `"database"` block in `~/.config/hivemind-core/server.json`:
+```bash
+uv pip install --prerelease=allow hivemind-core hivemind-sqlite-database
+hpm set database hivemind-sqlite-db-plugin
+hivemind-core add-client --name kitchen --access-key kitchen-key \
+  --password "correct horse battery staple" --allow ovos.utterance.handle
+```
+
+```text
+Set HiveMindPluginTypes.DATABASE to hivemind-sqlite-db-plugin.
+Database backend: SQLiteDB
+Credentials added to database!
+
+Node ID: 1
+Admin Privileges: False
+Friendly Name: kitchen
+Access Key: kitchen-key
+Password: correct horse battery staple
+Allowed Message Types: ovos.utterance.handle
+```
+
+The commands also print log lines. The output here leaves them out.
+
+`hpm set` writes the choice to `~/.config/hivemind-core/server.json`. You can also write it by hand:
 
 ```json
 {
@@ -58,65 +55,19 @@ Add or update the `"database"` block in `~/.config/hivemind-core/server.json`:
 }
 ```
 
-Then start (or restart) hivemind-core:
+Restart hivemind-core after you change the backend. The records are in `~/.local/share/hivemind-core/clients.db`.
 
-```bash
-hivemind-core listen
-```
+hivemind-core keeps the JSON backend as its default when `clients.json` exists and `clients.db` does not. [Operations](docs/operations.md#move-between-backends) shows how to move.
 
-The database file is created automatically at
-`$XDG_DATA_HOME/hivemind-core/clients.db` (typically `~/.local/share/hivemind-core/clients.db`).
+## Documentation
 
-### Optional encryption (SQLCipher)
+| Page | What you get there |
+| :--- | :--- |
+| [Overview](docs/index.md) | A Python example and a comparison of the three database backends |
+| [Configuration](docs/configuration.md) | Parameters, file paths and encryption |
+| [Operations](docs/operations.md) | Backup, restore, moves between backends, troubleshooting and a new backend |
+| [Architecture](docs/architecture.md) | Table layout, threads, schema migration and methods |
 
-```json
-{
-  "database": {
-    "module": "hivemind-sqlite-db-plugin",
-    "hivemind-sqlite-db-plugin": {
-      "name": "clients",
-      "subfolder": "hivemind-core",
-      "password": "your-strong-passphrase"
-    }
-  }
-}
-```
+## License
 
-> **Warning**: There is no password recovery. If you lose the passphrase the database
-> is permanently unrecoverable. Back up the passphrase securely.
-
-## Configuration reference
-
-| Key | Default | Description |
-|---|---|---|
-| `name` | `"clients"` | Base filename (without extension). The database is `<name>.db`. |
-| `subfolder` | `"hivemind-core"` | XDG subfolder under `$XDG_DATA_HOME`. |
-| `password` | `null` | When set (non-empty string), opens the database with SQLCipher AES-256 encryption. Requires the `[cipher]` extra. |
-
-The full path resolves to `$XDG_DATA_HOME/<subfolder>/<name>.db`,
-typically `~/.local/share/hivemind-core/clients.db`.
-
-## Schema migration
-
-On first open after an upgrade, `SQLiteDB` runs an automatic schema migration.
-Version tracking uses SQLite's built-in `PRAGMA user_version`. There are no sibling files.
-
-The v1→v2 migration folds legacy `intent_blacklist` / `skill_blacklist` column
-data into each row's `metadata` JSON field and NULLs the legacy columns.
-`message_blacklist` is purged outright.
-
-The migration is idempotent and crash-safe. The row rewrites
-and the `user_version` bump happen in one transaction.
-
-To migrate an existing installation to this backend, use hivemind-core's built-in
-command:
-
-```bash
-hivemind-core migrate-db
-```
-
-## Docs
-
-- [docs/architecture.md](docs/architecture.md): internals, WAL mode, schema, migration
-- [docs/configuration.md](docs/configuration.md): full configuration reference
-- [docs/operations.md](docs/operations.md): file locations, backup, encryption, authoring a plugin
+Apache 2.0.
