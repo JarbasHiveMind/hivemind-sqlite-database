@@ -608,8 +608,7 @@ class TestDatabaseErrors(unittest.TestCase):
         with other.conn:
             other.conn.execute("DROP TABLE clients")
         reads = {
-            "search": lambda: self.db.search_by_value("name", "x"),
-            "api_key": lambda: self.db.get_client_by_api_key("k1"),
+            "search": lambda: self.db.search_by_value("api_key", "k1"),
             "id": lambda: self.db.get_client_by_id(1),
             "refresh": lambda: self.db.refresh(1),
             "len": lambda: len(self.db),
