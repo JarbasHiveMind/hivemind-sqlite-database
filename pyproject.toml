@@ -11,8 +11,7 @@ authors = [{ name = "jarbasAi", email = "jarbasai@mailfence.com" }]
 requires-python = ">=3.9"
 dependencies = [
     "hivemind-plugin-manager>=0.5.0,<1.0.0",
-    # 1.2.11a2 works with bitstring 5
-    "hivemind-bus-client>=1.2.11a2",
+    "hivemind-bus-client",
     "ovos-utils",
 ]
 

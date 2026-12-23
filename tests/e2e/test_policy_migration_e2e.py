@@ -149,6 +149,12 @@ def test_migrated_skill_blacklist_reaches_session():
         # migration folds it into metadata on the next open/upgrade.
         _seed_legacy_blacklist(cdb.db, key, ["skill-weather"])
         cdb.db.migrate(from_version=1)
+        # the read path folds a legacy column too, so look at the stored row
+        row = cdb.db.conn.execute(
+            "SELECT skill_blacklist, metadata FROM clients WHERE api_key = ?",
+            (key,)).fetchone()
+        assert row["skill_blacklist"] is None
+        assert json.loads(row["metadata"])["skill_blacklist"] == ["skill-weather"]
         _reset_resolution_cache(m.hm_protocol)
 
         seen = []

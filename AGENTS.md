@@ -96,12 +96,12 @@ Entry-point group: `hivemind.database` → `hivemind-sqlite-db-plugin = hivemind
 ## Repo-specific rules
 
 - This is the AUTH hot path for hivemind-core admission: `get_client_by_id`
-  (used by `refresh()`) and the rest of the CRUD surface must fail SAFE. Every
-  query is wrapped in `try/except (sqlite3.Error, TypeError, ValueError)`,
-  logs, and returns `None`/`False`/`0` on error — never raises past the plugin
-  boundary, never fabricates a permissive client record. Preserve this on any
-  change; a bug here means a bad key silently gets treated as absent rather
-  than admitted, which is the safe direction — never invert it.
+  (used by `refresh()`) and the rest of the CRUD surface must fail SAFE and
+  never fabricate a permissive client record. Catch `_DB_ERRORS`, which holds
+  the errors of `sqlite3` and `sqlcipher3`, and log the file name. A failed
+  write or commit returns `False`. A failed read raises: an empty result tells
+  hivemind-core that the client does not exist, the satellite then stops for
+  good, and a count of `0` gives an id that is in use to the next client.
 - ACL fields (`can_broadcast`, `can_escalate`, `can_propagate`, and the
   blacklists folded into `metadata`) must round-trip exactly through
   `add_item` → `_row_to_client`. Any schema or serialization change needs a
