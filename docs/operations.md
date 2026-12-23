@@ -7,7 +7,15 @@ verify: XDG_DATA_HOME=$(mktemp -d) XDG_CONFIG_HOME=$(mktemp -d) python3 -c 'impo
 see: architecture.md
 -->
 
-This page covers the daily work on the database file. The records hold passwords in plain text, so protect the file and its copies.
+This page covers the daily work on the database file.
+
+## Protect the file
+
+The records hold passwords in plain text. The plugin does not set the mode of the file. With a umask of `022`, SQLite creates it with mode `0644`, which lets other users read it. Restrict the file and each copy:
+
+```bash
+chmod 600 ~/.local/share/hivemind-core/clients.db*
+```
 
 ## Look at the records
 
@@ -16,13 +24,7 @@ cd ~/.local/share/hivemind-core
 sqlite3 -header -column clients.db "SELECT client_id, name, is_admin, last_seen FROM clients;"
 ```
 
-```text
-client_id   name    is_admin  last_seen
----------  -------  --------  ---------
-        1  kitchen         0       -1.0
-```
-
-`hivemind-core list-clients` shows the clients with their access keys and passwords. It works with an encrypted database too. The `sqlite3` command cannot read an encrypted database.
+A `last_seen` of `-1` means that the server has not recorded a message from the client. `hivemind-core list-clients` shows the clients with their access keys and passwords. A revoked record shows `revoked` as its access key. The command works with an encrypted database too. The `sqlite3` command cannot read an encrypted database.
 
 ## Back up and restore
 
@@ -34,7 +36,7 @@ sqlite3 clients.db ".backup backup.db"
 
 For an encrypted database, stop hivemind-core and copy `clients.db`. If `clients.db-wal` exists, copy it too.
 
-To restore, stop hivemind-core. Delete `clients.db-wal` and `clients.db-shm` if they are there. Copy the backup over `clients.db` and start hivemind-core.
+To restore, stop hivemind-core. Delete `clients.db-wal` and `clients.db-shm` if they are there. Copy the backup over `clients.db`. If the backup has a `-wal` file, copy it to `clients.db-wal`. Then start hivemind-core.
 
 ## Move between backends
 
@@ -44,9 +46,17 @@ To copy a JSON store into SQLite, use hivemind-core:
 hivemind-core migrate-db
 ```
 
-This command leaves the source in place and does not change `server.json`. Set the new `database.module`, then restart. It reads only the default `name` and `subfolder` and no password.
+This command leaves the source in place and does not change `server.json`. Set `database.module` to `hivemind-sqlite-db-plugin`, then restart.
 
-For other cases, use this script and change the two plugin names and their arguments:
+- The command uses the default `name` and `subfolder` and no password, for the source and the target.
+- It does not read an encrypted JSON store (`clients.ejson`). It reads `clients.json`, so it copies no client, or the clients of a plain file that is still there.
+- It copies nothing when the target holds a different client under the same id, or the same access key under a different id. It names the ids.
+- `--replace` replaces those clients. An access key that you revoked in the target can then work again.
+- A client that the target already holds keeps the values of the target, unless you use `--replace`.
+
+Check the count in the `Migrated` line.
+
+For other cases, stop hivemind-core and use this script in its environment. Change the two plugin names and their arguments:
 
 ```python
 from hivemind_plugin_manager import DatabaseFactory
@@ -59,25 +69,40 @@ dst.commit()
 print(len(src), len(dst))
 ```
 
-Copy every record, revoked ones included. hivemind-core gives a new client the record count plus one as its `client_id`. If you leave records out, a new client can replace an old one. A Redis source does not list revoked clients, so this script leaves them out ([hivemind-redis-database issue 64](https://github.com/JarbasHiveMind/hivemind-redis-database/issues/64)).
+The script replaces a target record that has the same `client_id`, without a warning. Use an empty target, or back it up first. With an empty target, the two printed numbers must be equal.
+
+Copy every record, revoked ones included. hivemind-core gives an added client the record count plus one as its `client_id`. If you leave records out, an added client can replace an old one. A Redis source lists its revoked clients from hivemind-redis-database 0.1.3a1.
 
 ## Revoke a client on a running server
 
-`hivemind-core delete-client` changes the file. The server reads the file at each lookup, so the revoke needs no restart.
+```bash
+hivemind-core delete-client 1
+```
+
+The `1` is the client id. The command asks for a confirmation, and `--yes` skips it.
+
+The revoke needs no restart. hivemind-core keeps the record of a connected client for up to 5 seconds. After that time, the next message from the revoked client closes its connection. The server refuses a connection that uses the revoked key.
+
+A grant with `hivemind-core allow-msg <type> <client id>` also takes effect without a restart.
+
+## Add clients
+
+Run one `add-client` command at a time. hivemind-core takes the id of an added client from the record count. Two commands that run together can take the same id, and one client then replaces the other.
 
 ## Troubleshooting
 
 | Symptom | Cause and action |
 | :--- | :--- |
-| `file is not a database` | The passphrase is wrong or missing, or you set one for a plain database. |
+| `file is not a database` | The passphrase is wrong or missing, you set one for a plain database, or the file is damaged. The log line `Failed to open` gives the path. |
 | `ImportError: sqlcipher3 is required` | Install the `cipher` extra. |
 | `ValueError: password must be non-empty` | Remove `password` or give it a value. |
 | `RuntimeError: Database schema version ... is newer` | A later hivemind-plugin-manager wrote the file. Upgrade the packages. |
-| `KeyError: 'hivemind-sqlite-db-plugin' not found` | The package is not installed in the environment that runs hivemind-core. |
+| `KeyError: 'hivemind-sqlite-db-plugin' not found` | The package is not installed in the environment that runs hivemind-core, or it fails to import. |
+| `the database did not save the change` | hivemind-core could not write the file. Check the file permissions and the free disk space. |
 
 ## Authoring a database backend plugin
 
-A backend is a subclass of `AbstractDB`. It must give these four methods. `commit`, `sync` and `migrate` have defaults.
+A backend is a subclass of `AbstractDB`. It must give the four methods in this example. The other methods of `AbstractDB` have defaults.
 
 ```python
 from dataclasses import dataclass
@@ -102,6 +127,11 @@ Register the class in `pyproject.toml`:
 ```
 
 `DatabaseFactory.create("my-db-plugin")` then finds it. A backend on a server is a subclass of `AbstractRemoteDB`, which adds `host` and `port`.
+
+Follow two rules that hivemind-core depends on:
+
+- `__len__` and `__iter__` include revoked records. hivemind-core takes the next `client_id` from the count.
+- A failed read raises an exception. An empty result tells hivemind-core that the client does not exist.
 
 ---
 [← Configuration](configuration.md) · [Home](index.md) · [Architecture →](architecture.md)

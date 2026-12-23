@@ -11,23 +11,27 @@ A client database for [hivemind-core](https://github.com/JarbasHiveMind/HiveMind
 
 ## Install
 
+hivemind-core installs this package as a dependency:
+
 ```bash
-uv pip install --prerelease=allow hivemind-sqlite-database
+uv pip install --prerelease=allow hivemind-core
 ```
 
-For an encrypted database, install the `cipher` extra: `uv pip install --prerelease=allow "hivemind-sqlite-database[cipher]"`. hivemind-core needs Python 3.11 or later.
+For an encrypted database, add the `cipher` extra: `uv pip install --prerelease=allow "hivemind-sqlite-database[cipher]"`.
+
+Keep the `--prerelease=allow` flag, because these pages describe the prereleases. hivemind-core needs Python 3.11 or later.
 
 ## Quickstart
 
+Add a client on a server that has no clients:
+
 ```bash
-uv pip install --prerelease=allow hivemind-core hivemind-sqlite-database
-hpm set database hivemind-sqlite-db-plugin
 hivemind-core add-client --name kitchen --access-key kitchen-key \
-  --password "correct horse battery staple" --allow ovos.utterance.handle
+  --password "correct horse battery staple" \
+  --allow ovos.utterance.handle --allow recognizer_loop:utterance
 ```
 
 ```text
-Set HiveMindPluginTypes.DATABASE to hivemind-sqlite-db-plugin.
 Database backend: SQLiteDB
 Credentials added to database!
 
@@ -36,12 +40,16 @@ Admin Privileges: False
 Friendly Name: kitchen
 Access Key: kitchen-key
 Password: correct horse battery staple
-Allowed Message Types: ovos.utterance.handle
+Allowed Message Types: ovos.utterance.handle, recognizer_loop:utterance
 ```
 
-The commands also print log lines. The output here leaves them out.
+The command also prints log lines. The output here leaves them out. Without `--allow`, the client cannot send any message. To start the server and connect a satellite, see the [HiveMind quick start](https://jarbashivemind.github.io/HiveMind-community-docs/quickstart/).
 
-`hpm set` writes the choice to `~/.config/hivemind-core/server.json`. You can also write it by hand:
+The records are in `~/.local/share/hivemind-core/clients.db`.
+
+## Select the backend
+
+SQLite is the default backend of hivemind-core. This block in `~/.config/hivemind-core/server.json` selects it:
 
 ```json
 {
@@ -55,9 +63,9 @@ The commands also print log lines. The output here leaves them out.
 }
 ```
 
-Restart hivemind-core after you change the backend. The records are in `~/.local/share/hivemind-core/clients.db`.
+Restart hivemind-core after you change the backend.
 
-hivemind-core keeps the JSON backend as its default when `clients.json` exists and `clients.db` does not. [Operations](docs/operations.md#move-between-backends) shows how to move.
+Without a `database` block, hivemind-core selects the JSON backend when `clients.json` exists and `clients.db` does not. [Operations](docs/operations.md#move-between-backends) shows how to move.
 
 ## Documentation
 
@@ -65,8 +73,9 @@ hivemind-core keeps the JSON backend as its default when `clients.json` exists a
 | :--- | :--- |
 | [Overview](docs/index.md) | A Python example and a comparison of the three database backends |
 | [Configuration](docs/configuration.md) | Parameters, file paths and encryption |
-| [Operations](docs/operations.md) | Backup, restore, moves between backends, troubleshooting and a new backend |
+| [Operations](docs/operations.md) | File protection, backup, restore, moves between backends, revoke and troubleshooting |
 | [Architecture](docs/architecture.md) | Table layout, threads, schema migration and methods |
+| [Database backends](https://jarbashivemind.github.io/HiveMind-community-docs/concepts/databases/) | The backends of a HiveMind server, in the HiveMind community docs |
 
 ## License
 

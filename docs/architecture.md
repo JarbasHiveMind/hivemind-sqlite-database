@@ -32,15 +32,17 @@ CREATE TABLE clients (
 CREATE INDEX idx_clients_api_key ON clients(api_key);
 ```
 
-`allowed_types` and `metadata` hold JSON text. The three blacklist columns stay empty; blacklists are in `metadata`. A lookup by `api_key` or `client_id` uses an index. A search on another column reads the whole table. hivemind-core also puts key material for a client in `metadata`.
+`allowed_types` and `metadata` hold JSON text. The three blacklist columns stay empty; blacklists are in `metadata`. A lookup by `api_key` or `client_id` uses an index. A search on another column reads the whole table. hivemind-core also stores the pinned public keys of a client in `metadata`, as `noise_pubkey` and `intercom_pubkey`.
 
 ## Threads and processes
 
 The database uses WAL journal mode, so readers do not block the writer. WAL mode adds `<name>.db-wal` and `<name>.db-shm` next to the file. Each thread has its own connection. A lock lets one thread of a process write at a time. A connection waits up to 10 seconds for a lock that another process holds.
 
+The lock does not stop two processes from taking the same id for an added client. See [Add clients](operations.md#add-clients). For servers that share one client list, use the Redis backend.
+
 ## Schema migration
 
-The schema version is in `PRAGMA user_version` and the version of hivemind-plugin-manager is `2`. At start, the plugin migrates an older database. The rows and the version change in one transaction.
+The schema version of a file is in `PRAGMA user_version`. The target version is `AbstractDB.SCHEMA_VERSION` of hivemind-plugin-manager. It is `2` in the releases that hivemind-core installs. At start, the plugin migrates an older database. The rows and the version change in one transaction. The plugin also adds the `metadata` column to a table that does not have it.
 
 The step from version 1 to version 2 moves `intent_blacklist` and `skill_blacklist` into `metadata`, keeps a value that is there already, and removes `message_blacklist`. A database with a higher version stops the plugin with a `RuntimeError`.
 
@@ -55,21 +57,35 @@ print(db.conn.execute("PRAGMA user_version").fetchone()[0])
 2
 ```
 
+To read the version of a stored plain database:
+
+```bash
+sqlite3 ~/.local/share/hivemind-core/clients.db "PRAGMA user_version;"
+```
+
 ## Methods
 
 | Method | Behaviour |
 | :--- | :--- |
-| `add_item(client)` | Inserts or replaces the row and commits. Returns `False` and logs on a database error. |
+| `add_item(client)` | Inserts or replaces the row and commits. |
 | `delete_item(client)` | Replaces the row with a revoked record (`api_key="revoked"`). The id is not used again. |
 | `update_item(client)` | Same as `add_item`. |
 | `replace_item(old, new)` | Revokes `old`, then adds `new`. |
 | `search_by_value(column, value)` | Returns the rows with an exact match. A name that is not a column returns `[]`. |
-| `get_client_by_id`, `get_client_by_api_key` | Return one client or `None`. |
+| `get_client_by_id`, `get_client_by_api_key`, `refresh` | Return one client or `None`. |
 | `len(db)`, iteration | Count and list all rows, revoked ones included. |
 | `commit()` | Commits the connection of the calling thread. |
 | `close()` | Closes the connection of the calling thread. |
 
-A read that fails logs the error and returns no client.
+## Errors
+
+The plugin logs each database error with the file path.
+
+- A failed write returns `False`. This applies to `add_item` and the methods that use it, and to `commit()`.
+- A failed open or a failed migration raises.
+- A failed read raises. This applies to the searches, the lookups, `len(db)` and iteration. The exception is `sqlite3.Error`, or `sqlcipher3.Error` for an encrypted database.
+
+A failed read is not an empty result, because an empty result tells hivemind-core that the client does not exist.
 
 ---
 [← Operations](operations.md) · [Home](index.md)

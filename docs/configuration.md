@@ -23,7 +23,7 @@ This page tells you how to select the backend, where it puts the file and how to
 }
 ```
 
-Put this block in `~/.config/hivemind-core/server.json`, then restart hivemind-core. `hpm set database hivemind-sqlite-db-plugin` sets `database.module` for you.
+Put this block in `~/.config/hivemind-core/server.json`, then restart hivemind-core. On its first run, hivemind-core writes this file with a `database` block. That block selects SQLite, unless `clients.json` exists and `clients.db` does not.
 
 ## Parameters
 
@@ -34,11 +34,15 @@ Put this block in `~/.config/hivemind-core/server.json`, then restart hivemind-c
 | `password` | `None` | Encrypts the database with SQLCipher. An empty string raises `ValueError`. |
 | `db_path` | `None` | A full path that replaces the computed path. `":memory:"` keeps the database in memory, for tests. |
 
+The keys of the `hivemind-sqlite-db-plugin` block go to `SQLiteDB` as keyword arguments. An unknown key raises `TypeError`. `DatabaseFactory.create` passes only `name`, `subfolder` and `password`. To set `db_path` from Python, call `SQLiteDB(db_path=...)`.
+
 ## Paths
 
 The database is `$XDG_DATA_HOME/<subfolder>/<name>.db`. When `XDG_DATA_HOME` is not set, the root is `~/.local/share`. The plugin creates the folder.
 
-To move the database, set `db_path`, set `XDG_DATA_HOME` for the process, or change `subfolder`. Give two servers on one host different files.
+To use a different file, set `db_path`, `name`, `subfolder` or `XDG_DATA_HOME`. The plugin does not move an existing file. Set `XDG_DATA_HOME` for the server and for each `hivemind-core` command.
+
+Give two servers on one host different files. For servers that share one client list, use the Redis backend.
 
 ## Encryption
 
@@ -65,9 +69,11 @@ The extra installs `sqlcipher3`. Its wheels for Linux, macOS and Windows hold SQ
 SQLCipher encrypts the file with AES-256. The plugin passes the passphrase to it with `PRAGMA key`.
 
 - An encrypted database opens only with its passphrase. A wrong or missing passphrase fails with `file is not a database`.
-- The plugin cannot encrypt an existing plain database, and it cannot change a passphrase. To move the records, use the script in [Operations](operations.md#move-between-backends) with a second `name`.
+- The plugin cannot encrypt an existing plain database, and it cannot change a passphrase.
 - You cannot recover a lost passphrase.
-- `server.json` holds the passphrase. Restrict who can read that file.
+- `server.json` holds the passphrase. Restrict who can read that file. `hivemind-core print-config` prints the passphrase.
+
+To move plain records into an encrypted database, use the script in [Operations](operations.md#move-between-backends). Set both plugin names to `hivemind-sqlite-db-plugin`. Give the target a second `name` and the `password`. Then set the same `name` and `password` in `server.json`.
 
 ---
 [Home](index.md) · [Operations →](operations.md)
