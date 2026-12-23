@@ -11,6 +11,13 @@ from hivemind_plugin_manager.database import Client, AbstractDB
 
 from dataclasses import dataclass
 
+# sqlcipher3 has its own exception classes, not subclasses of sqlite3.Error
+_DB_ERRORS = (sqlite3.Error,)
+try:
+    import sqlcipher3
+    _DB_ERRORS += (sqlcipher3.Error,)
+except ImportError:
+    pass
 
 _VALID_COLUMNS = frozenset({
     "client_id", "api_key", "name", "description", "is_admin",
@@ -79,15 +86,20 @@ class SQLiteDB(AbstractDB):
             raise ValueError("password must be non-empty when encryption is enabled")
 
         self._write_lock = threading.Lock()
-        # opening the first connection also applies the WAL pragma
-        self.conn.execute("PRAGMA journal_mode=WAL")
-        if "mode=memory" in self._db_path:
-            # A shared in-memory database lives only while a connection to
-            # it is open. Hold one for the lifetime of this object so the
-            # tables survive a thread closing its own connection.
-            self._keepalive = self._connect()
-        self._initialize_database()
-        self._maybe_migrate()
+        try:
+            # opening the first connection also applies the WAL pragma
+            self.conn.execute("PRAGMA journal_mode=WAL")
+            if "mode=memory" in self._db_path:
+                # A shared in-memory database lives only while a connection to
+                # it is open. Hold one for the lifetime of this object so the
+                # tables survive a thread closing its own connection.
+                self._keepalive = self._connect()
+            self._initialize_database()
+            self._maybe_migrate()
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to open {self._db_path}: {e}. Check the "
+                      f"password, the file and its permissions.")
+            raise
 
     def _connect(self):
         """Open one new connection to the backing file."""
@@ -155,8 +167,8 @@ class SQLiteDB(AbstractDB):
             local.conn = None
             try:
                 conn.close()
-            except sqlite3.Error as e:
-                LOG.error(f"Failed to close SQLite connection: {e}")
+            except _DB_ERRORS as e:
+                LOG.error(f"Failed to close {self._db_path}: {e}")
 
     def _initialize_database(self):
         """Initialize the database schema."""
@@ -306,8 +318,8 @@ class SQLiteDB(AbstractDB):
                     metadata_json,
                 ))
             return True
-        except sqlite3.Error as e:
-            LOG.error(f"Failed to add client to SQLite: {e}")
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to add client to {self._db_path}: {e}")
             return False
 
     def search_by_value(self, key: str, val: Union[str, bool, int, float]) -> List[Client]:
@@ -320,6 +332,11 @@ class SQLiteDB(AbstractDB):
 
         Returns:
             A list of clients that match the search criteria.
+
+        Raises:
+            sqlite3.Error: the read failed (``sqlcipher3.Error`` for an
+                encrypted database). An empty list would tell hivemind-core
+                that the client does not exist or has no pinned key.
         """
         if key not in _VALID_COLUMNS:
             LOG.error(f"Invalid search key: {key!r}")
@@ -331,16 +348,17 @@ class SQLiteDB(AbstractDB):
             cur = self.conn.execute(f"SELECT * FROM clients WHERE {key} = ?", (val,))
             rows = cur.fetchall()
             return [self._row_to_client(row) for row in rows]
-        except sqlite3.Error as e:
-            LOG.error(f"Failed to search clients in SQLite: {e}")
-            return []
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to search clients in {self._db_path}: {e}")
+            raise
 
     def get_client_by_id(self, client_id: int) -> Optional[Client]:
         """Fetch a single client row by primary key.
 
         Targeted lookup used by :meth:`refresh` on the admission hot
         path — avoids the full ``search_by_value`` fallback. Returns
-        ``None`` if the row does not exist or on any DB error.
+        ``None`` if the row does not exist. Raises like
+        :meth:`search_by_value` when the read fails.
         """
         if client_id is None:
             return None
@@ -352,18 +370,25 @@ class SQLiteDB(AbstractDB):
             if row is None:
                 return None
             return self._row_to_client(row)
-        except (sqlite3.Error, TypeError, ValueError) as e:
-            LOG.error(f"Failed to fetch client {client_id} from SQLite: {e}")
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to fetch client {client_id} from {self._db_path}: {e}")
+            raise
+        except (TypeError, ValueError) as e:
+            LOG.error(f"Failed to fetch client {client_id} from {self._db_path}: {e}")
             return None
 
     def __len__(self) -> int:
-        """Get the number of clients in the database."""
+        """Get the number of clients in the database.
+
+        Raises when the read fails: hivemind-core takes the next
+        ``client_id`` from this number, and ``0`` would replace a client.
+        """
         try:
             cur = self.conn.execute("SELECT COUNT(*) FROM clients")
             return cur.fetchone()[0]
-        except sqlite3.Error as e:
-            LOG.error(f"Failed to count clients in SQLite: {e}")
-            return 0
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to count clients in {self._db_path}: {e}")
+            raise
 
     def __iter__(self) -> Iterable['Client']:
         """
@@ -372,9 +397,12 @@ class SQLiteDB(AbstractDB):
         Returns:
             An iterator over the clients in the database.
         """
-        cur = self.conn.execute("SELECT * FROM clients")
-        for row in cur:
-            yield self._row_to_client(row)
+        try:
+            for row in self.conn.execute("SELECT * FROM clients"):
+                yield self._row_to_client(row)
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to list clients in {self._db_path}: {e}")
+            raise
 
     def commit(self) -> bool:
         """Commit changes to the SQLite database."""
@@ -382,8 +410,8 @@ class SQLiteDB(AbstractDB):
             with self._write_lock:
                 self.conn.commit()
             return True
-        except sqlite3.Error as e:
-            LOG.error(f"Failed to commit SQLite database: {e}")
+        except _DB_ERRORS as e:
+            LOG.error(f"Failed to commit {self._db_path}: {e}")
             return False
 
     @staticmethod
