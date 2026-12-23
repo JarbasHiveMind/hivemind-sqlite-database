@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.4a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.4.4a1) (2026-12-23)
+
+[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.4.3a11...0.4.4a1)
+
+**Merged pull requests:**
+
+- fix: handle the errors of an encrypted database, and raise when a read fails [\#78](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/78) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.4.3a11](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.4.3a11) (2026-11-13)
 
 [Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.4.3a10...0.4.3a11)

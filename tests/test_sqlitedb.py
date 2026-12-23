@@ -7,6 +7,7 @@ import tempfile
 import threading
 import os
 import unittest
+import unittest.mock
 
 from hivemind_plugin_manager.database import Client
 from hivemind_sqlite_database import SQLiteDB
@@ -17,6 +18,7 @@ def make_db() -> SQLiteDB:
     db = object.__new__(SQLiteDB)
     db.name = "clients"
     db.subfolder = "hivemind-core"
+    db._db_path = ":memory:"
     db.conn = sqlite3.connect(":memory:", check_same_thread=False)
     db.conn.row_factory = sqlite3.Row
     db.conn.execute("PRAGMA journal_mode=WAL")
@@ -71,11 +73,12 @@ class TestSQLiteDBLen(unittest.TestCase):
         db.delete_item(c)
         self.assertEqual(len(db), 1)
 
-    def test_len_returns_zero_on_error(self):
+    def test_len_raises_on_error(self):
         db = make_db()
         db.add_item(make_client(1, "k1"))
         db.conn.close()
-        self.assertEqual(len(db), 0)
+        with self.assertRaises(sqlite3.Error):
+            len(db)
 
 
 class TestSQLiteDBAddItem(unittest.TestCase):
@@ -168,12 +171,12 @@ class TestSQLiteDBSearchByValue(unittest.TestCase):
         db.add_item(make_client(1, "k1", name="alice"))
         self.assertEqual(db.search_by_value("name", "ghost"), [])
 
-    def test_search_returns_empty_on_sqlite_error(self):
+    def test_search_raises_on_sqlite_error(self):
         db = make_db()
         db.add_item(make_client(1, "k1"))
         db.conn.close()
-        results = db.search_by_value("api_key", "k1")
-        self.assertEqual(results, [])
+        with self.assertRaises(sqlite3.Error):
+            db.search_by_value("api_key", "k1")
 
     def test_search_rejects_invalid_column_name(self):
         db = make_db()
@@ -566,6 +569,88 @@ class TestSQLiteDBEncrypted(unittest.TestCase):
     def test_sqlitedb_password_kwarg_raises_importerror_without_sqlcipher3(self):
         """Confirmed separately in test_sqlitedb_no_sqlcipher.py; skip here."""
         pass
+
+
+class TestDatabaseErrors(unittest.TestCase):
+    """A failed operation is logged with the file name. A failed read raises:
+    an empty result would say that the client does not exist."""
+    password = None
+    error = sqlite3.Error
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, "clients.db")
+        self.db = self.open()
+        self.assertTrue(self.db.add_item(make_client(1, "k1")))
+        patcher = unittest.mock.patch("hivemind_sqlite_database.LOG.error")
+        self.log = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def open(self, **kwargs):
+        kwargs.setdefault("password", self.password)
+        db = SQLiteDB(db_path=self.path, **kwargs)
+        self.addCleanup(db.close)
+        return db
+
+    def assert_logged(self):
+        self.log.assert_called_once()
+        self.assertIn(self.path, self.log.call_args.args[0])
+
+    def test_failed_write_returns_false(self):
+        broken = make_client(2, None)  # api_key is NOT NULL
+        self.assertIs(self.db.add_item(broken), False)
+        self.assert_logged()
+        self.assertEqual([c.client_id for c in self.db], [1])
+
+    def test_failed_reads_raise(self):
+        other = self.open()
+        with other.conn:
+            other.conn.execute("DROP TABLE clients")
+        reads = {
+            "search": lambda: self.db.search_by_value("api_key", "k1"),
+            "id": lambda: self.db.get_client_by_id(1),
+            "refresh": lambda: self.db.refresh(1),
+            "len": lambda: len(self.db),
+            "iter": lambda: list(self.db),
+        }
+        for name, read in reads.items():
+            with self.subTest(name):
+                self.log.reset_mock()
+                with self.assertRaises(self.error):
+                    read()
+                self.assert_logged()
+
+    def test_failed_commit_returns_false(self):
+        self.db.conn.close()
+        self.assertIs(self.db.commit(), False)
+        self.assert_logged()
+
+    def test_damaged_file_is_refused_and_kept(self):
+        self.db.close()
+        with open(self.path, "wb") as f:
+            f.write(b"damaged" * 1000)
+        with self.assertRaises(self.error):
+            self.open()
+        self.assert_logged()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), b"damaged" * 1000)
+
+
+@unittest.skipUnless(_SQLCIPHER_AVAILABLE, "sqlcipher3 not installed")
+class TestEncryptedDatabaseErrors(TestDatabaseErrors):
+    password = "hunter2"
+
+    def setUp(self):
+        self.error = _sqlcipher3.Error
+        super().setUp()
+
+    def test_wrong_password_is_refused(self):
+        self.db.close()
+        with self.assertRaises(self.error):
+            self.open(password="wrong")
+        self.assert_logged()
+        self.assertEqual(self.open().get_client_by_id(1).api_key, "k1")
 
 
 class TestSQLiteDBMissingCipher(unittest.TestCase):
