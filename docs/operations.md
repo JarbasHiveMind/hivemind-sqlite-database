@@ -24,7 +24,7 @@ cd ~/.local/share/hivemind-core
 sqlite3 -header -column clients.db "SELECT client_id, name, is_admin, last_seen FROM clients;"
 ```
 
-A `last_seen` of `-1` means that the server has not recorded a message from the client. `hivemind-core list-clients` shows the clients with their access keys and passwords. A revoked record shows `revoked` as its access key. The command works with an encrypted database too. The `sqlite3` command cannot read an encrypted database.
+A `last_seen` of `-1` means that the server has not recorded a message from the client, or that the client is revoked. `hivemind-core list-clients` shows the clients with their access keys and passwords. A revoked record shows `revoked` as its access key. The command works with an encrypted database too. The `sqlite3` command cannot read an encrypted database.
 
 ## Back up and restore
 
@@ -81,7 +81,7 @@ hivemind-core delete-client 1
 
 The `1` is the client id. The command asks for a confirmation, and `--yes` skips it.
 
-The revoke needs no restart. hivemind-core keeps the record of a connected client for up to 5 seconds. After that time, the next message from the revoked client closes its connection. The server refuses a connection that uses the revoked key.
+The revoke needs no restart. hivemind-core keeps the record of a connected client for up to 5 seconds. After that time, the next message from the revoked client closes its connection. hivemind-core 5.4.17a1 and later also checks all connected clients every `revoke_check_interval` seconds (`30` by default). Thus an idle revoked client loses its connection too. The server refuses a connection that uses the revoked key.
 
 A grant with `hivemind-core allow-msg <type> <client id>` also takes effect without a restart.
 
@@ -97,7 +97,7 @@ Run one `add-client` command at a time. hivemind-core takes the id of an added c
 | `ImportError: sqlcipher3 is required` | Install the `cipher` extra. |
 | `ValueError: password must be non-empty` | Remove `password` or give it a value. |
 | `RuntimeError: Database schema version ... is newer` | A later hivemind-plugin-manager wrote the file. Upgrade the packages. |
-| `KeyError: 'hivemind-sqlite-db-plugin' not found` | The package is not installed in the environment that runs hivemind-core, or it fails to import. |
+| `'hivemind-sqlite-db-plugin' not found` (a `KeyError`) | The package is not installed in the environment that runs hivemind-core, or it fails to import. |
 | `the database did not save the change` | hivemind-core could not write the file. Check the file permissions and the free disk space. |
 
 ## Authoring a database backend plugin

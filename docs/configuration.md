@@ -23,7 +23,7 @@ This page tells you how to select the backend, where it puts the file and how to
 }
 ```
 
-Put this block in `~/.config/hivemind-core/server.json`, then restart hivemind-core. On its first run, hivemind-core writes this file with a `database` block. That block selects SQLite, unless `clients.json` exists and `clients.db` does not.
+Put this block in `~/.config/hivemind-core/server.json`, then restart hivemind-core. When the server starts for the first time (`hivemind-core listen`) and this file does not exist, it writes the file with a `database` block. That block selects SQLite, unless `clients.json` exists and `clients.db` does not.
 
 ## Parameters
 
@@ -52,7 +52,7 @@ Install the extra in the environment that runs hivemind-core:
 uv pip install --prerelease=allow "hivemind-sqlite-database[cipher]"
 ```
 
-The extra installs `sqlcipher3`. Its wheels for Linux, macOS and Windows hold SQLCipher. On another platform, the build needs the SQLCipher development files (Debian: `libsqlcipher-dev`).
+The extra installs `sqlcipher3`. Its wheels for Linux, macOS and Windows hold SQLCipher. On another platform, the installer builds the package from its source, which includes SQLCipher.
 
 ```json
 {
