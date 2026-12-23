@@ -64,5 +64,5 @@ The commands also print log lines. The output here leaves them out.
 | Installed with hivemind-core | yes | yes | no |
 | Default in hivemind-core | only when `clients.json` exists and `clients.db` does not | yes | no |
 
-With each backend, a running server applies a revoke from the command line without a restart. hivemind-core keeps the record of a connected client for up to 5 seconds. With Redis, an `api_key_cache_ttl` above `0` lets a new connection pass until the cache entry expires. These facts apply to hivemind-json-db-plugin 0.0.8a1 and hivemind-redis-database 0.1.3a1 or later.
+With each backend, a running server applies a revoke from the command line without a restart. hivemind-core keeps the record of a connected client for up to 5 seconds. With Redis, an `api_key_cache_ttl` above `0` lets a revoked key connect until the cache entry expires. These facts apply to hivemind-json-db-plugin 0.0.8a1 and hivemind-redis-database 0.1.3a1 or later.
 
