@@ -36,7 +36,7 @@ CREATE INDEX idx_clients_api_key ON clients(api_key);
 
 ## Threads and processes
 
-The database uses WAL journal mode, so readers do not block the writer. WAL mode adds `<name>.db-wal` and `<name>.db-shm` next to the file. Each thread has its own connection. A lock lets one thread of a process write at a time. A connection waits up to 10 seconds for a lock that another process holds.
+The database uses WAL journal mode, so readers do not block the writer. WAL mode adds `<name>.db-wal` and `<name>.db-shm` next to the file. Each thread has its own connection. Each `SQLiteDB` object has a lock that lets one of its threads write at a time. A connection waits up to 10 seconds for a file lock that another connection holds.
 
 The lock does not stop two processes from taking the same id for an added client. See [Add clients](operations.md#add-clients). For servers that share one client list, use the Redis backend.
 
@@ -81,7 +81,7 @@ sqlite3 ~/.local/share/hivemind-core/clients.db "PRAGMA user_version;"
 
 The plugin logs each database error with the file path.
 
-- A failed write returns `False`. This applies to `add_item` and the methods that use it, and to `commit()`.
+- A failed write returns `False`. This applies to `add_item`, `update_item`, `delete_item` and `commit()`. `replace_item` returns only the result of the write of `new`. A failed revoke of `old` appears only in the log.
 - A failed open or a failed migration raises.
 - A failed read raises. This applies to the searches, the lookups, `len(db)` and iteration. The exception is `sqlite3.Error`, or `sqlcipher3.Error` for an encrypted database.
 
