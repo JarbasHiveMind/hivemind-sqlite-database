@@ -1,4 +1,4 @@
-# AGENTS.md — `hivemind-sqlite-database`
+# AGENTS.md: `hivemind-sqlite-database`
 
 A client database for hivemind-core that keeps the client records in one SQLite
 file, encrypted with SQLCipher when a password is set. It implements the
