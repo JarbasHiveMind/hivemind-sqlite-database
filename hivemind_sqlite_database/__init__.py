@@ -346,6 +346,8 @@ class SQLiteDB(AbstractDB):
                                  (api_key,)).fetchone() is not None
 
     def insert_item(self, client: Client) -> int:
+        if client.api_key == "revoked":
+            raise ValueError("'revoked' is not an access key, it marks a revoked client")
         with self._exclusive():
             if self._is_key_in_use(client.api_key):
                 raise KeyInUseError(f"client '{client.name}' was not added: "
