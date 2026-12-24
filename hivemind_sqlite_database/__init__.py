@@ -3,6 +3,7 @@ import json
 import os.path
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from typing import ClassVar, Iterable, Iterator, List, Optional, Union
 
@@ -91,8 +92,7 @@ class SQLiteDB(AbstractDB):
 
         self._write_lock = threading.Lock()
         try:
-            # opening the first connection also applies the WAL pragma
-            self.conn.execute("PRAGMA journal_mode=WAL")
+            self._set_wal_mode()
             if "mode=memory" in self._db_path:
                 # A shared in-memory database lives only while a connection to
                 # it is open. Hold one for the lifetime of this object so the
@@ -104,6 +104,22 @@ class SQLiteDB(AbstractDB):
             LOG.error(f"Failed to open {self._db_path}: {e}. Check the "
                       f"password, the file and its permissions.")
             raise
+
+    def _set_wal_mode(self) -> None:
+        """Set WAL mode, and wait while another process makes the file.
+
+        SQLite does not use the busy timeout for this change: when another
+        connection is about to write, it reports a locked database at once.
+        """
+        deadline = time.monotonic() + self.BUSY_TIMEOUT_MS / 1000
+        while True:
+            try:
+                self.conn.execute("PRAGMA journal_mode=WAL")
+                return
+            except _DB_ERRORS as e:
+                if "locked" not in str(e) or time.monotonic() >= deadline:
+                    raise
+            time.sleep(0.02)
 
     def _connect(self):
         """Open one new connection to the backing file."""

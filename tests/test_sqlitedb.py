@@ -32,12 +32,14 @@ def make_client(client_id: int = 1, api_key: str = "key-abc", **kwargs) -> Clien
 
 
 class TestSQLiteDBWAL(unittest.TestCase):
-    def test_wal_mode_pragma_in_source(self):
-        """WAL pragma must be present in __post_init__ source code."""
-        import inspect
-        from hivemind_sqlite_database import SQLiteDB as _DB
-        src = inspect.getsource(_DB.__post_init__)
-        self.assertIn("journal_mode=WAL", src)
+    def test_the_plugin_sets_wal_mode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "clients.db")
+            db = SQLiteDB(db_path=path)
+            db.close()
+            conn = sqlite3.connect(path)
+            self.assertEqual(conn.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            conn.close()
 
     def test_wal_mode_active_on_file_db(self):
         """WAL mode is confirmed active on a real file-based SQLite DB."""
