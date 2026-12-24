@@ -69,6 +69,7 @@ def _worker(store, step, who, barrier, queue):
 
 def _together(store, first, second):
     """Run the two steps in two processes, ``ROUNDS`` times at the same moment."""
+    _open(store).close()  # the first start creates the file
     context = multiprocessing.get_context("fork")
     barrier, queue = context.Barrier(2), context.Queue()
     processes = [context.Process(target=_worker, args=(store, step, who, barrier, queue))
