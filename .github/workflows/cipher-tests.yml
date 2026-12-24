@@ -26,5 +26,5 @@ jobs:
       - run: pip install -e ".[cipher]"
       # schema-v2 features (migrate, refresh, _check_forward_compat) ship in the 0.6.0a1 prerelease
       # hivemind-bus-client 1.2.11a2 is the first release that imports on bitstring 5
-      - run: pip install "hivemind-plugin-manager==0.6.0a1" "hivemind-bus-client>=1.2.11a2" pytest
+      - run: pip install "hivemind-plugin-manager>=0.13.0a1" "hivemind-bus-client>=1.2.11a2" pytest
       - run: pytest tests/test_sqlitedb.py -q -p no:ovoscope

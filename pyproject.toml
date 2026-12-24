@@ -10,7 +10,7 @@ license = { text = "Apache-2.0" }
 authors = [{ name = "jarbasAi", email = "jarbasai@mailfence.com" }]
 requires-python = ">=3.9"
 dependencies = [
-    "hivemind-plugin-manager>=0.5.0,<1.0.0",
+    "hivemind-plugin-manager>=0.13.0a1,<1.0.0",
     "hivemind-bus-client",
     "ovos-utils",
 ]
@@ -21,14 +21,14 @@ cipher = ["sqlcipher3"]
 test = [
     "pytest",
     "hivescope>=0.5.2a1",
-    "hivemind-plugin-manager>=0.7.1a1",
+    "hivemind-plugin-manager>=0.13.0a1",
 ]
 integration = [
     "pytest",
     "hivescope>=0.8.14a1",
     "hivemind-core>=5.4.1a1",
     "hivemind-ovos-agent-plugin>=0.5.5a2",
-    "hivemind-plugin-manager>=0.11.2a2",
+    "hivemind-plugin-manager>=0.13.0a1",
 ]
 
 [project.urls]
