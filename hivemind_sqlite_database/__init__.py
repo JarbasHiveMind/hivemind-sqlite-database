@@ -341,10 +341,13 @@ class SQLiteDB(AbstractDB):
             with self.conn:  # commits, or rolls back on an error
                 yield
 
+    def _is_key_in_use(self, api_key: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM clients WHERE api_key = ?",
+                                 (api_key,)).fetchone() is not None
+
     def insert_item(self, client: Client) -> int:
         with self._exclusive():
-            if self.conn.execute("SELECT 1 FROM clients WHERE api_key = ?",
-                                 (client.api_key,)).fetchone():
+            if self._is_key_in_use(client.api_key):
                 raise KeyInUseError(f"client '{client.name}' was not added: "
                                     f"another client holds its access key")
             client = copy.copy(client)
@@ -360,6 +363,10 @@ class SQLiteDB(AbstractDB):
             row = self.get_client_by_id(old.client_id)
             if row is None or not row.same_row(old):
                 return False
+            if new.api_key not in (row.api_key, "revoked") and \
+                    self._is_key_in_use(new.api_key):
+                raise KeyInUseError(f"client {new.client_id} was not changed: "
+                                    f"another client holds its new access key")
             new = copy.copy(new)
             new.last_seen = row.last_seen
             self._write_row(new)

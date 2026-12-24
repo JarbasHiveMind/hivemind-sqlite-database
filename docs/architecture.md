@@ -69,7 +69,7 @@ sqlite3 ~/.local/share/hivemind-core/clients.db "PRAGMA user_version;"
 | :--- | :--- |
 | `add_item(client)` | Inserts or replaces the row and commits. |
 | `insert_item(client)` | Stores a client under a new id and returns the id. Raises `KeyInUseError` when a client holds the access key. |
-| `replace_item_if_unchanged(old, new)` | Writes `new` when the record still equals `old`, `last_seen` excepted. Returns `False` when it changed. |
+| `replace_item_if_unchanged(old, new)` | Writes `new` when the record still equals `old`, `last_seen` excepted. Returns `False` when it changed. Raises `KeyInUseError` when another client holds the new access key. |
 | `touch_item(client_id, api_key, last_seen)` | Writes `last_seen` when the record holds the access key. |
 | `delete_item(client)` | Replaces the row with a revoked record (`api_key="revoked"`). The id is not used again. |
 | `update_item(client)` | Same as `add_item`. |
