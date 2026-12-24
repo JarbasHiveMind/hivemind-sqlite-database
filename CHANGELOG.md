@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.5.0a1) (2026-12-24)
+
+[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.4.5a1...0.5.0a1)
+
+**Merged pull requests:**
+
+- feat: keep the changes of two processes that write at the same time [\#80](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/80) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.4.5a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.4.5a1) (2026-12-24)
 
 [Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.4.4a1...0.4.5a1)
@@ -215,101 +223,6 @@
 **Merged pull requests:**
 
 - feat: add SQLCipher encryption support \(password kwarg\) [\#24](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/24) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.2.1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.1) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.2.1a4...0.2.1)
-
-## [0.2.1a4](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.1a4) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.2.1a3...0.2.1a4)
-
-**Merged pull requests:**
-
-- ci: sync publish workflows from shared templates [\#22](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/22) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.2.1a3](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.1a3) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.2.1a2...0.2.1a3)
-
-**Merged pull requests:**
-
-- Release 0.2.1a3 [\#21](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/21) ([github-actions[bot]](https://github.com/apps/github-actions))
-
-## [0.2.1a2](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.1a2) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.2.1a1...0.2.1a2)
-
-**Merged pull requests:**
-
-- Release 0.2.1a2 [\#20](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/20) ([github-actions[bot]](https://github.com/apps/github-actions))
-- Update actions/setup-python action to v6 [\#15](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/15) ([renovate[bot]](https://github.com/apps/renovate))
-- Update actions/checkout action to v6 [\#9](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/9) ([renovate[bot]](https://github.com/apps/renovate))
-
-## [0.2.1a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.1a1) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.2.0a1...0.2.1a1)
-
-**Merged pull requests:**
-
-- Release 0.2.1a1 [\#19](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/19) ([github-actions[bot]](https://github.com/apps/github-actions))
-- fix: move pytest\_plugins to top-level conftest for pytest 9 compatibility [\#18](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/18) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.2.0a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.2.0a1) (2026-04-15)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.4a2...0.2.0a1)
-
-**Merged pull requests:**
-
-- Release 0.2.0a1 [\#16](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/16) ([github-actions[bot]](https://github.com/apps/github-actions))
-- feat: release 0.1.0 — tests, thread-safety, SQL injection fix [\#14](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/14) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.0.4a2](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.4a2) (2025-12-19)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.4a1...0.0.4a2)
-
-**Merged pull requests:**
-
-- Release 0.0.4a2 [\#13](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/13) ([github-actions[bot]](https://github.com/apps/github-actions))
-- chore\(deps\): update actions/setup-python action to v6 [\#12](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/12) ([renovate[bot]](https://github.com/apps/renovate))
-
-## [0.0.4a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.4a1) (2025-12-18)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.3...0.0.4a1)
-
-**Merged pull requests:**
-
-- Release 0.0.4a1 [\#11](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/11) ([github-actions[bot]](https://github.com/apps/github-actions))
-- chore: Configure Renovate [\#7](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/7) ([renovate[bot]](https://github.com/apps/renovate))
-
-## [0.0.3](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.3) (2024-12-29)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.3a1...0.0.3)
-
-**Merged pull requests:**
-
-- Release 0.0.3a1 [\#6](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/6) ([github-actions[bot]](https://github.com/apps/github-actions))
-
-## [0.0.3a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.3a1) (2024-12-29)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.2a1...0.0.3a1)
-
-**Merged pull requests:**
-
-- fix: move to dataclass + requirements.txt [\#5](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/5) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.0.2a1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.2a1) (2024-12-29)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/0.0.1...0.0.2a1)
-
-**Merged pull requests:**
-
-- Release 0.0.2a1 [\#4](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/4) ([github-actions[bot]](https://github.com/apps/github-actions))
-- fix: missing hivemind entrypoint in setup.py [\#3](https://github.com/JarbasHiveMind/hivemind-sqlite-database/pull/3) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.0.1](https://github.com/JarbasHiveMind/hivemind-sqlite-database/tree/0.0.1) (2024-12-28)
-
-[Full Changelog](https://github.com/JarbasHiveMind/hivemind-sqlite-database/compare/daef65cc35cbbd0492dc346a44c4faae577f4074...0.0.1)
 
 
 
