@@ -87,7 +87,7 @@ A grant with `hivemind-core allow-msg <type> <client id>` also takes effect with
 
 ## Add clients
 
-Run one `add-client` command at a time. hivemind-core takes the id of an added client from the record count. Two commands that run together can take the same id, and one client then replaces the other.
+Two `add-client` commands can run at the same time when hivemind-core adds clients with `insert_item`. An older hivemind-core takes the id from the record count. Then run one command at a time, because two commands can take the same id, and one client then replaces the other.
 
 ## Troubleshooting
 

@@ -1,14 +1,16 @@
+import copy
 import json
 import os.path
 import sqlite3
 import threading
 import time
-from typing import ClassVar, List, Optional, Union, Iterable
+from contextlib import contextmanager
+from typing import ClassVar, Iterable, Iterator, List, Optional, Union
 
 from ovos_utils.log import LOG
 from ovos_utils.xdg_utils import xdg_data_home
 
-from hivemind_plugin_manager.database import Client, AbstractDB
+from hivemind_plugin_manager.database import AbstractDB, Client, KeyInUseError
 
 from dataclasses import dataclass
 
@@ -41,6 +43,8 @@ class SQLiteDB(AbstractDB):
     # SQLiteDB instance, so worker threads see the same tables as the
     # thread that created them.
     db_path: Optional[str] = None
+
+    atomic_writes: ClassVar[bool] = True
 
     # How long SQLite waits for a file lock held by another connection
     # before giving up with SQLITE_BUSY, in milliseconds.
@@ -308,35 +312,89 @@ class SQLiteDB(AbstractDB):
             True if the addition was successful, False otherwise.
         """
         try:
-            metadata_json = self._metadata_to_json(client.metadata or {})
             with self._write_lock, self.conn:
-                self.conn.execute("""
-                    INSERT OR REPLACE INTO clients (
-                        client_id, api_key, name, description, is_admin,
-                        last_seen, intent_blacklist, skill_blacklist,
-                        message_blacklist, allowed_types, password,
-                        can_broadcast, can_escalate, can_propagate, metadata
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    client.client_id, client.api_key, client.name, client.description,
-                    client.is_admin, client.last_seen,
-                    # Legacy OVOS blacklist columns are no longer written —
-                    # the data lives in ``Client.metadata`` (see SCHEMA_VERSION
-                    # v2 migration). Columns kept in the table for back-compat
-                    # with older readers; NULLed on write so the disk stays
-                    # clean.
-                    None,
-                    None,
-                    None,
-                    json.dumps(client.allowed_types),
-                    client.password,
-                    client.can_broadcast, client.can_escalate, client.can_propagate,
-                    metadata_json,
-                ))
+                self._write_row(client)
             return True
         except _DB_ERRORS as e:
             LOG.error(f"Failed to add client to {self._db_path}: {e}")
             return False
+
+    def _write_row(self, client: Client) -> None:
+        """Store ``client``, in the transaction of the caller."""
+        self.conn.execute("""
+            INSERT OR REPLACE INTO clients (
+                client_id, api_key, name, description, is_admin,
+                last_seen, intent_blacklist, skill_blacklist,
+                message_blacklist, allowed_types, password,
+                can_broadcast, can_escalate, can_propagate, metadata
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            client.client_id, client.api_key, client.name, client.description,
+            client.is_admin, client.last_seen,
+            # Legacy OVOS blacklist columns are no longer written —
+            # the data lives in ``Client.metadata`` (see SCHEMA_VERSION
+            # v2 migration). Columns kept in the table for back-compat
+            # with older readers; NULLed on write so the disk stays
+            # clean.
+            None,
+            None,
+            None,
+            json.dumps(client.allowed_types),
+            client.password,
+            client.can_broadcast, client.can_escalate, client.can_propagate,
+            self._metadata_to_json(client.metadata or {}),
+        ))
+
+    @contextmanager
+    def _exclusive(self) -> Iterator[None]:
+        """A transaction that no other writer can enter, from its first read.
+
+        A plain transaction takes the write lock of SQLite at its first
+        write, so another process could write between a read and that write.
+        """
+        with self._write_lock:
+            self.conn.execute("BEGIN IMMEDIATE")
+            with self.conn:  # commits, or rolls back on an error
+                yield
+
+    def _is_key_in_use(self, api_key: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM clients WHERE api_key = ?",
+                                 (api_key,)).fetchone() is not None
+
+    def insert_item(self, client: Client) -> int:
+        if client.api_key == "revoked":
+            raise ValueError("'revoked' is not an access key, it marks a revoked client")
+        with self._exclusive():
+            if self._is_key_in_use(client.api_key):
+                raise KeyInUseError(f"client '{client.name}' was not added: "
+                                    f"another client holds its access key")
+            client = copy.copy(client)
+            client.client_id = self.conn.execute(
+                "SELECT COALESCE(MAX(client_id), 0) + 1 FROM clients").fetchone()[0]
+            self._write_row(client)
+        return client.client_id
+
+    def replace_item_if_unchanged(self, old: Client, new: Client) -> bool:
+        if old.client_id != new.client_id:
+            raise ValueError("old and new must have the same client_id")
+        with self._exclusive():
+            row = self.get_client_by_id(old.client_id)
+            if row is None or not row.same_row(old):
+                return False
+            if new.api_key not in (row.api_key, "revoked") and \
+                    self._is_key_in_use(new.api_key):
+                raise KeyInUseError(f"client {new.client_id} was not changed: "
+                                    f"another client holds its new access key")
+            new = copy.copy(new)
+            new.last_seen = row.last_seen
+            self._write_row(new)
+        return True
+
+    def touch_item(self, client_id: int, api_key: str, last_seen: float) -> bool:
+        with self._write_lock, self.conn:
+            return self.conn.execute(
+                "UPDATE clients SET last_seen = ? WHERE client_id = ? AND api_key = ?",
+                (last_seen, client_id, api_key)).rowcount == 1
 
     def search_by_value(self, key: str, val: Union[str, bool, int, float]) -> List[Client]:
         """
