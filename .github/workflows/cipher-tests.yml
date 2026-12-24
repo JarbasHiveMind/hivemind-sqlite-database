@@ -1,7 +1,7 @@
 name: Cipher Tests
 
 # Dedicated workflow for the [cipher] extra (sqlcipher3 + libsqlcipher-dev).
-# The shared build-tests.yml covers the unencrypted path on Python 3.10-3.14;
+# The shared build-tests.yml covers the unencrypted path on Python 3.11-3.14;
 # this one adds a single Python 3.11 run with sqlcipher installed so the
 # encrypted backend is exercised on every PR.
 
