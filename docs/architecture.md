@@ -38,7 +38,7 @@ CREATE INDEX idx_clients_api_key ON clients(api_key);
 
 The database uses WAL journal mode, so readers do not block the writer. WAL mode adds `<name>.db-wal` and `<name>.db-shm` next to the file. Each thread has its own connection. Each `SQLiteDB` object has a lock that lets one of its threads write at a time. A connection waits up to 10 seconds for a file lock that another connection holds.
 
-The lock does not stop two processes from taking the same id for an added client. See [Add clients](operations.md#add-clients). For servers that share one client list, use the Redis backend.
+`insert_item`, `replace_item_if_unchanged` and `touch_item` are safe when two processes write at the same time. Each one reads, compares and writes in one transaction that no other writer can enter. `add_item` and `update_item` replace the whole row, so they can undo a change that another process made after the read. For servers on more than one machine, use the Redis backend.
 
 ## Schema migration
 
@@ -68,6 +68,9 @@ sqlite3 ~/.local/share/hivemind-core/clients.db "PRAGMA user_version;"
 | Method | Behaviour |
 | :--- | :--- |
 | `add_item(client)` | Inserts or replaces the row and commits. |
+| `insert_item(client)` | Stores a client under a new id and returns the id. Raises `KeyInUseError` when a client holds the access key. |
+| `replace_item_if_unchanged(old, new)` | Writes `new` when the record still equals `old`, `last_seen` excepted. Returns `False` when it changed. |
+| `touch_item(client_id, api_key, last_seen)` | Writes `last_seen` when the record holds the access key. |
 | `delete_item(client)` | Replaces the row with a revoked record (`api_key="revoked"`). The id is not used again. |
 | `update_item(client)` | Same as `add_item`. |
 | `replace_item(old, new)` | Revokes `old`, then adds `new`. |
