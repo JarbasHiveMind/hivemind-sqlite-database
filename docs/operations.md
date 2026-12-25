@@ -87,7 +87,7 @@ A grant with `hivemind-core allow-msg <type> <client id>` also takes effect with
 
 ## Add clients
 
-Two `add-client` commands can run at the same time when hivemind-core adds clients with `insert_item`. An older hivemind-core takes the id from the record count. Then run one command at a time, because two commands can take the same id, and one client then replaces the other.
+Run one `add-client` command at a time. hivemind-core takes the id of an added client from the record count and stores it with `add_item`. Two commands that run together can take the same id, and one client then replaces the other. The method `insert_item` prevents this, but hivemind-core 5.4.22a1 does not call it.
 
 ## Troubleshooting
 
@@ -102,7 +102,7 @@ Two `add-client` commands can run at the same time when hivemind-core adds clien
 
 ## Authoring a database backend plugin
 
-A backend is a subclass of `AbstractDB`. It must give the four methods in this example. The other methods of `AbstractDB` have defaults.
+A backend is a subclass of `AbstractDB`. It must give the four methods in this example. The other methods of `AbstractDB` have defaults. The defaults of `insert_item`, `replace_item_if_unchanged` and `touch_item` are not safe when two processes write. If two processes can open your backend, override the three methods and set `atomic_writes = True`.
 
 ```python
 from dataclasses import dataclass
