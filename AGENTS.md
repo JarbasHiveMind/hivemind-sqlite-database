@@ -30,7 +30,8 @@ Lint is Ruff, through the shared `lint.yml` workflow. `cipher-tests.yml` runs
 - hivemind-core resolves access keys through this class. A failed read raises.
   An empty result tells hivemind-core that the client does not exist. A count of
   `0` gives the next client an id that is in use.
-- A failed write or commit returns `False`. `replace_item`, from `AbstractDB`,
+- A failed `insert_item`, `replace_item_if_unchanged` or `touch_item` raises.
+  Another failed write or commit returns `False`. `replace_item`, from `AbstractDB`,
   returns only the result of the write of the new record.
 - Catch `_DB_ERRORS`, which holds the errors of `sqlite3` and `sqlcipher3`, and
   log the file name.

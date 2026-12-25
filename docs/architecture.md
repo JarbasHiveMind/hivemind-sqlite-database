@@ -84,7 +84,7 @@ sqlite3 ~/.local/share/hivemind-core/clients.db "PRAGMA user_version;"
 
 The plugin logs each database error with the file path.
 
-- A failed write returns `False`. This applies to `add_item`, `update_item`, `delete_item` and `commit()`. `replace_item` returns only the result of the write of `new`. A failed revoke of `old` appears only in the log.
+- A failed write returns `False`. This applies to `add_item`, `update_item`, `delete_item` and `commit()`. `insert_item`, `replace_item_if_unchanged` and `touch_item` raise when the write fails. `replace_item` returns only the result of the write of `new`. A failed revoke of `old` appears only in the log.
 - A failed open or a failed migration raises.
 - A failed read raises. This applies to the searches, the lookups, `len(db)` and iteration. The exception is `sqlite3.Error`, or `sqlcipher3.Error` for an encrypted database.
 
